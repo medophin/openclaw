@@ -3,6 +3,46 @@ import { createHookRunner } from "./hooks.js";
 import { createMockPluginRegistry } from "./hooks.test-helpers.js";
 
 describe("llm hook runner methods", () => {
+  it("runBeforeLlmCall returns the first block decision in priority order", async () => {
+    const highPriority = vi.fn().mockResolvedValue({
+      block: true,
+      blockReason: "unsafe prompt",
+    });
+    const lowPriority = vi.fn().mockResolvedValue({
+      block: false,
+      blockReason: "should not win",
+    });
+    const registry = createMockPluginRegistry([
+      { hookName: "before_llm_call", handler: lowPriority },
+      { hookName: "before_llm_call", handler: highPriority },
+    ]);
+    registry.typedHooks[0].priority = 0;
+    registry.typedHooks[1].priority = 100;
+    const runner = createHookRunner(registry);
+
+    const result = await runner.runBeforeLlmCall(
+      {
+        runId: "run-1",
+        sessionId: "session-1",
+        provider: "openai",
+        model: "gpt-5",
+        systemPrompt: "be careful",
+        prompt: "hello",
+        historyMessages: [],
+        imagesCount: 0,
+      },
+      {
+        agentId: "main",
+        sessionId: "session-1",
+      },
+    );
+
+    expect(result).toEqual({
+      block: true,
+      blockReason: "unsafe prompt",
+    });
+  });
+
   it("runLlmInput invokes registered llm_input hooks", async () => {
     const handler = vi.fn();
     const registry = createMockPluginRegistry([{ hookName: "llm_input", handler }]);
@@ -63,10 +103,11 @@ describe("llm hook runner methods", () => {
   });
 
   it("hasHooks returns true for registered llm hooks", () => {
-    const registry = createMockPluginRegistry([{ hookName: "llm_input", handler: vi.fn() }]);
+    const registry = createMockPluginRegistry([{ hookName: "before_llm_call", handler: vi.fn() }]);
     const runner = createHookRunner(registry);
 
-    expect(runner.hasHooks("llm_input")).toBe(true);
+    expect(runner.hasHooks("before_llm_call")).toBe(true);
+    expect(runner.hasHooks("llm_input")).toBe(false);
     expect(runner.hasHooks("llm_output")).toBe(false);
   });
 });

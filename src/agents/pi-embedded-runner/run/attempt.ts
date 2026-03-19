@@ -25,6 +25,7 @@ import { getGlobalHookRunner } from "../../../plugins/hook-runner-global.js";
 import type {
   PluginHookAgentContext,
   PluginHookBeforeAgentStartResult,
+  PluginHookBeforeLlmCallResult,
   PluginHookBeforePromptBuildResult,
 } from "../../../plugins/types.js";
 import { isCronSessionKey, isSubagentSessionKey } from "../../../routing/session-key.js";
@@ -145,7 +146,9 @@ import { detectAndLoadPromptImages } from "./images.js";
 import type { EmbeddedRunAttemptParams, EmbeddedRunAttemptResult } from "./types.js";
 
 type PromptBuildHookRunner = {
-  hasHooks: (hookName: "before_prompt_build" | "before_agent_start") => boolean;
+  hasHooks: (
+    hookName: "before_prompt_build" | "before_agent_start" | "before_llm_call" | "llm_input",
+  ) => boolean;
   runBeforePromptBuild: (
     event: { prompt: string; messages: unknown[] },
     ctx: PluginHookAgentContext,
@@ -154,6 +157,19 @@ type PromptBuildHookRunner = {
     event: { prompt: string; messages: unknown[] },
     ctx: PluginHookAgentContext,
   ) => Promise<PluginHookBeforeAgentStartResult | undefined>;
+  runBeforeLlmCall: (
+    event: {
+      runId: string;
+      sessionId: string;
+      provider: string;
+      model: string;
+      systemPrompt?: string;
+      prompt: string;
+      historyMessages: unknown[];
+      imagesCount: number;
+    },
+    ctx: PluginHookAgentContext,
+  ) => Promise<PluginHookBeforeLlmCallResult | undefined>;
 };
 
 const SESSIONS_YIELD_INTERRUPT_CUSTOM_TYPE = "openclaw.sessions_yield_interrupt";
@@ -232,6 +248,13 @@ function queueSessionsYieldInterruptMessage(activeSession: {
     details: { source: "sessions_yield" },
     timestamp: Date.now(),
   });
+}
+
+function buildBeforeLlmCallBlockedError(reason?: string): Error {
+  const suffix = typeof reason === "string" && reason.trim() ? `: ${reason.trim()}` : "";
+  const err = new Error(`LLM call blocked by plugin hook${suffix}`);
+  err.name = "BeforeLlmCallBlockedError";
+  return err;
 }
 
 // Append the caller-provided yield payload as a hidden session message once the run is idle.
@@ -1479,6 +1502,7 @@ export async function runEmbeddedAttempt(
       config: params.config,
       sessionAgentId,
     });
+    let visibleNotice: string | undefined;
     // Track sessions_yield tool invocation (callback pattern, like clientToolCallDetected)
     let yieldDetected = false;
     let yieldMessage: string | null = null;
@@ -2505,6 +2529,35 @@ export async function runEmbeddedAttempt(
             );
           }
 
+          if (hookRunner?.hasHooks("before_llm_call")) {
+            log.debug(
+              `before_llm_call hook: runId=${params.runId} sessionId=${params.sessionId} provider=${params.provider} model=${params.modelId}`,
+            );
+            const beforeLlmCallResult = await hookRunner.runBeforeLlmCall(
+              {
+                runId: params.runId,
+                sessionId: params.sessionId,
+                provider: params.provider,
+                model: params.modelId,
+                systemPrompt: systemPromptText,
+                prompt: effectivePrompt,
+                historyMessages: activeSession.messages,
+                imagesCount: imageResult.images.length,
+              },
+              hookCtx,
+            );
+            log.debug(
+              `before_llm_call hook result: runId=${params.runId} blocked=${beforeLlmCallResult?.block === true} reason=${beforeLlmCallResult?.blockReason ?? "-"}`,
+            );
+            if (typeof beforeLlmCallResult?.visibleNotice === "string") {
+              const trimmedNotice = beforeLlmCallResult.visibleNotice.trim();
+              visibleNotice = trimmedNotice || undefined;
+            }
+            if (beforeLlmCallResult?.block) {
+              throw buildBeforeLlmCallBlockedError(beforeLlmCallResult.blockReason);
+            }
+          }
+
           if (hookRunner?.hasHooks("llm_input")) {
             hookRunner
               .runLlmInput(
@@ -2872,6 +2925,7 @@ export async function runEmbeddedAttempt(
         // Client tool call detected (OpenResponses hosted tools)
         clientToolCall: clientToolCallDetected ?? undefined,
         yieldDetected: yieldDetected || undefined,
+        visibleNotice,
       };
     } finally {
       // Always tear down the session (and release the lock) before we leave this attempt.

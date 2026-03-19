@@ -14,6 +14,8 @@ import type {
   PluginHookAgentEndEvent,
   PluginHookBeforeAgentStartEvent,
   PluginHookBeforeAgentStartResult,
+  PluginHookBeforeLlmCallEvent,
+  PluginHookBeforeLlmCallResult,
   PluginHookBeforeModelResolveEvent,
   PluginHookBeforeModelResolveResult,
   PluginHookBeforePromptBuildEvent,
@@ -60,6 +62,8 @@ export type {
   PluginHookAgentContext,
   PluginHookBeforeAgentStartEvent,
   PluginHookBeforeAgentStartResult,
+  PluginHookBeforeLlmCallEvent,
+  PluginHookBeforeLlmCallResult,
   PluginHookBeforeModelResolveEvent,
   PluginHookBeforeModelResolveResult,
   PluginHookBeforePromptBuildEvent,
@@ -186,6 +190,14 @@ export function createHookRunner(registry: PluginRegistry, options: HookRunnerOp
       left: acc?.appendSystemContext,
       right: next.appendSystemContext,
     }),
+  });
+
+  const mergeBeforeLlmCall = (
+    acc: PluginHookBeforeLlmCallResult | undefined,
+    next: PluginHookBeforeLlmCallResult,
+  ): PluginHookBeforeLlmCallResult => ({
+    block: acc?.block ?? next.block,
+    blockReason: acc?.blockReason ?? next.blockReason,
   });
 
   const mergeSubagentSpawningResult = (
@@ -470,6 +482,22 @@ export function createHookRunner(registry: PluginRegistry, options: HookRunnerOp
         ...mergeBeforePromptBuild(acc, next),
         ...mergeBeforeModelResolve(acc, next),
       }),
+    );
+  }
+
+  /**
+   * Run before_llm_call hook.
+   * Allows plugins to block a prompt before it reaches the model.
+   */
+  async function runBeforeLlmCall(
+    event: PluginHookBeforeLlmCallEvent,
+    ctx: PluginHookAgentContext,
+  ): Promise<PluginHookBeforeLlmCallResult | undefined> {
+    return runModifyingHook<"before_llm_call", PluginHookBeforeLlmCallResult>(
+      "before_llm_call",
+      event,
+      ctx,
+      mergeBeforeLlmCall,
     );
   }
 
@@ -923,6 +951,7 @@ export function createHookRunner(registry: PluginRegistry, options: HookRunnerOp
     runBeforeModelResolve,
     runBeforePromptBuild,
     runBeforeAgentStart,
+    runBeforeLlmCall,
     runLlmInput,
     runLlmOutput,
     runAgentEnd,

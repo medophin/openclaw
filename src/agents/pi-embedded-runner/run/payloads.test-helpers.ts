@@ -6,6 +6,7 @@ type RunPayloads = ReturnType<typeof buildEmbeddedRunPayloads>;
 
 export function buildPayloads(overrides: Partial<BuildPayloadParams> = {}) {
   return buildEmbeddedRunPayloads({
+    leadingNotices: undefined,
     assistantTexts: [],
     toolMetas: [],
     lastAssistant: undefined,

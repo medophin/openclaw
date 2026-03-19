@@ -41,6 +41,7 @@ export type EmbeddedPiRunMeta = {
       | "compaction_failure"
       | "role_ordering"
       | "image_size"
+      | "pre_llm_block"
       | "retry_limit";
     message: string;
   };

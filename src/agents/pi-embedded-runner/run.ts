@@ -1305,6 +1305,32 @@ export async function runEmbeddedPiAgent(
               ? describeFailoverError(normalizedPromptFailover)
               : describeFailoverError(promptError);
             const errorText = promptErrorDetails.message || describeUnknownError(promptError);
+            if (promptError instanceof Error && promptError.name === "BeforeLlmCallBlockedError") {
+              const visibleText =
+                errorText.replace(/^LLM call blocked by plugin hook:\s*/i, "").trim() || errorText;
+              return {
+                payloads: [
+                  {
+                    text: visibleText,
+                    isError: true,
+                  },
+                ],
+                meta: {
+                  durationMs: Date.now() - started,
+                  agentMeta: buildErrorAgentMeta({
+                    sessionId: sessionIdUsed,
+                    provider,
+                    model: model.id,
+                    usageAccumulator,
+                    lastRunPromptUsage,
+                    lastAssistant,
+                    lastTurnTotal,
+                  }),
+                  systemPromptReport: attempt.systemPromptReport,
+                  error: { kind: "pre_llm_block", message: errorText },
+                },
+              };
+            }
             if (await maybeRefreshRuntimeAuthForAuthError(errorText, runtimeAuthRetry)) {
               authRetryPending = true;
               continue;
@@ -1596,6 +1622,7 @@ export async function runEmbeddedPiAgent(
           };
 
           const payloads = buildEmbeddedRunPayloads({
+            leadingNotices: attempt.visibleNotice ? [attempt.visibleNotice] : undefined,
             assistantTexts: attempt.assistantTexts,
             toolMetas: attempt.toolMetas,
             lastAssistant: attempt.lastAssistant,

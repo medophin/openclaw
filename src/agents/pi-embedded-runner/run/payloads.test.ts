@@ -90,4 +90,15 @@ describe("buildEmbeddedRunPayloads tool-error warnings", () => {
       didSendDeterministicApprovalPrompt: true,
     });
   });
+
+  it("prepends leading notices before assistant text", () => {
+    const payloads = buildPayloads({
+      leadingNotices: ["[XecGuard Scan]\nSAFE (12ms)"],
+      assistantTexts: ["hello"],
+    });
+
+    expect(payloads).toHaveLength(2);
+    expect(payloads[0]?.text).toBe("[XecGuard Scan]\nSAFE (12ms)");
+    expect(payloads[1]?.text).toBe("hello");
+  });
 });

@@ -88,6 +88,7 @@ function resolveToolErrorWarningPolicy(params: {
 }
 
 export function buildEmbeddedRunPayloads(params: {
+  leadingNotices?: string[];
   assistantTexts: string[];
   toolMetas: ToolMetaEntry[];
   lastAssistant: AssistantMessage | undefined;
@@ -124,6 +125,14 @@ export function buildEmbeddedRunPayloads(params: {
     replyToTag?: boolean;
     replyToCurrent?: boolean;
   }> = [];
+
+  for (const notice of params.leadingNotices ?? []) {
+    const trimmed = notice.trim();
+    if (!trimmed) {
+      continue;
+    }
+    replyItems.push({ text: trimmed });
+  }
 
   const useMarkdown = params.toolResultFormat === "markdown";
   const suppressAssistantArtifacts = params.didSendDeterministicApprovalPrompt === true;
