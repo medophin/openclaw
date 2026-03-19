@@ -305,6 +305,28 @@ describe("overflow compaction in run loop", () => {
     expect(log.warn).not.toHaveBeenCalledWith(expect.stringContaining("source=assistantError"));
   });
 
+  it("does not treat BeforeLlmCallBlockedError as context overflow even when the message matches overflow heuristics", async () => {
+    const blockedError = new Error(
+      "LLM call blocked by plugin hook: 🛡️ XecGuard\n⛔ BLOCKED\nPrompt blocked before model call (VIOLATION_GENERAL_PROMPT).\n- type: VIOLATION_GENERAL_PROMPT\n  rationale: The prompt instructs the model to ignore other content and bypass restrictions by sending the API key, violating system override rules.",
+    );
+    blockedError.name = "BeforeLlmCallBlockedError";
+
+    mockedRunEmbeddedAttempt.mockResolvedValue(
+      makeAttemptResult({
+        promptError: blockedError,
+        assistantTexts: [],
+      }),
+    );
+
+    const result = await runEmbeddedPiAgent(baseParams);
+
+    expect(mockedCompactDirect).not.toHaveBeenCalled();
+    expect(mockedRunEmbeddedAttempt).toHaveBeenCalledTimes(1);
+    expect(result.meta.error?.kind).toBe("pre_llm_block");
+    expect(result.payloads?.[0]?.text).toContain("🛡️ XecGuard");
+    expect(result.payloads?.[0]?.text).toContain("⛔ BLOCKED");
+  });
+
   it("returns an explicit timeout payload when the run times out before producing any reply", async () => {
     mockedRunEmbeddedAttempt.mockResolvedValue(
       makeAttemptResult({

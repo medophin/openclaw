@@ -1049,6 +1049,12 @@ export async function runEmbeddedPiAgent(
           const contextOverflowError = !aborted
             ? (() => {
                 if (promptError) {
+                  if (
+                    promptError instanceof Error &&
+                    promptError.name === "BeforeLlmCallBlockedError"
+                  ) {
+                    return null;
+                  }
                   const errorText = describeUnknownError(promptError);
                   if (isLikelyContextOverflowError(errorText)) {
                     return { text: errorText, source: "promptError" as const };
