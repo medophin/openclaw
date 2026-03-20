@@ -1887,6 +1887,9 @@ describe("dispatchReplyFromConfig", () => {
       expect.objectContaining({
         from: ctx.From,
         content: "/search hello",
+        senderLabel: "Alice",
+        senderName: "Alice",
+        senderUsername: "alice",
         timestamp: 1710000000000,
         metadata: expect.objectContaining({
           originatingChannel: "Telegram",

@@ -282,9 +282,15 @@ export function toPluginInboundClaimEvent(
 export function toPluginMessageReceivedEvent(
   canonical: CanonicalInboundMessageHookContext,
 ): PluginHookMessageReceivedEvent {
+  const senderLabel = canonical.senderName ?? canonical.senderUsername ?? undefined;
   return {
     from: canonical.from,
     content: canonical.content,
+    senderLabel,
+    senderId: canonical.senderId ?? undefined,
+    senderName: canonical.senderName ?? undefined,
+    senderUsername: canonical.senderUsername ?? undefined,
+    messageId: canonical.messageId ?? undefined,
     timestamp: canonical.timestamp,
     metadata: {
       to: canonical.to,

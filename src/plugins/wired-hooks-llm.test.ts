@@ -26,6 +26,9 @@ describe("llm hook runner methods", () => {
         sessionId: "session-1",
         provider: "openai",
         model: "gpt-5",
+        senderLabel: "Alice",
+        senderName: "Alice",
+        senderUsername: "alice",
         systemPrompt: "be careful",
         prompt: "hello",
         historyMessages: [],
@@ -41,6 +44,14 @@ describe("llm hook runner methods", () => {
       block: true,
       blockReason: "unsafe prompt",
     });
+    expect(highPriority).toHaveBeenCalledWith(
+      expect.objectContaining({
+        senderLabel: "Alice",
+        senderName: "Alice",
+        senderUsername: "alice",
+      }),
+      expect.anything(),
+    );
   });
 
   it("runLlmInput invokes registered llm_input hooks", async () => {

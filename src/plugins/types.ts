@@ -1472,6 +1472,13 @@ export type PluginHookBeforeLlmCallEvent = {
   sessionId: string;
   provider: string;
   model: string;
+  from?: string;
+  senderLabel?: string;
+  senderId?: string;
+  senderName?: string;
+  senderUsername?: string;
+  messageId?: string;
+  metadata?: Record<string, unknown>;
   systemPrompt?: string;
   prompt: string;
   historyMessages: unknown[];
@@ -1594,6 +1601,11 @@ export type PluginHookInboundClaimResult = {
 export type PluginHookMessageReceivedEvent = {
   from: string;
   content: string;
+  senderLabel?: string;
+  senderId?: string;
+  senderName?: string;
+  senderUsername?: string;
+  messageId?: string;
   timestamp?: number;
   metadata?: Record<string, unknown>;
 };

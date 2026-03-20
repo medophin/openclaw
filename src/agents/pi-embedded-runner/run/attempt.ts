@@ -2539,6 +2539,22 @@ export async function runEmbeddedAttempt(
                 sessionId: params.sessionId,
                 provider: params.provider,
                 model: params.modelId,
+                from: params.messageTo ?? undefined,
+                senderLabel: params.senderName ?? params.senderUsername ?? undefined,
+                senderId: params.senderId ?? undefined,
+                senderName: params.senderName ?? undefined,
+                senderUsername: params.senderUsername ?? undefined,
+                messageId:
+                  params.currentMessageId != null ? String(params.currentMessageId) : undefined,
+                metadata: {
+                  provider: params.messageChannel ?? params.messageProvider ?? undefined,
+                  groupId: params.groupId ?? undefined,
+                  guildId: params.groupSpace ?? undefined,
+                  channelName: params.groupChannel ?? undefined,
+                  threadId:
+                    params.messageThreadId != null ? String(params.messageThreadId) : undefined,
+                  to: params.messageTo ?? undefined,
+                },
                 systemPrompt: systemPromptText,
                 prompt: effectivePrompt,
                 historyMessages: activeSession.messages,
