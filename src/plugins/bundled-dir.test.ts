@@ -159,7 +159,7 @@ describe("resolveBundledPluginsDir", () => {
       },
     ],
     [
-      "prefers source extensions in a git checkout even without vitest env",
+      "prefers staged runtime plugins in a git checkout when paired build output exists",
       {
         prefix: "openclaw-bundled-dir-git-",
         hasExtensions: true,
@@ -169,7 +169,7 @@ describe("resolveBundledPluginsDir", () => {
         hasGitCheckout: true,
       },
       {
-        expectedRelativeDir: "extensions",
+        expectedRelativeDir: path.join("dist-runtime", "extensions"),
       },
     ],
   ] as const)("%s", (_name, layout, expectation) => {
@@ -209,6 +209,20 @@ describe("resolveBundledPluginsDir", () => {
       installedRoot,
       argv1: path.join(installedRoot, "openclaw.mjs"),
       bundledDirOverride: path.join(installedRoot, "missing-extensions"),
+    });
+  });
+
+  it("falls back to source extensions in a git checkout when build artifacts are absent", () => {
+    const repoRoot = createOpenClawRoot({
+      prefix: "openclaw-bundled-dir-git-source-fallback-",
+      hasExtensions: true,
+      hasSrc: true,
+      hasGitCheckout: true,
+    });
+
+    expectResolvedBundledDirFromRoot({
+      repoRoot,
+      expectedRelativeDir: "extensions",
     });
   });
 });
